@@ -144,7 +144,7 @@ export default function TermsPage() {
             />
 
             {/* fade from white to transparent */}
-            <div className="absolute inset-0 bg-linear-to-b from-white/90 via-white/20 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-b from-white via-white/60 to-transparent" />
           </div>
 
           {/* CONTENT WRAPPER (fix) */}

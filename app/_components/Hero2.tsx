@@ -195,12 +195,11 @@
 // }
 
 // export default Hero2;
-
 "use client";
 
 import PlaneWindow from "@/assets/plane-window.png";
-import { motion } from "framer-motion";
-import { useState, useCallback, useEffect } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { fetcher, SITE_NAME } from "@/lib/constants";
 import { roxter, syne } from "@/utils/fonts";
 import { easeInOut } from "framer-motion";
@@ -232,78 +231,62 @@ function Hero2({ active, entryDirection, onScrollForward, onScrollBackward }: Pr
   const { data, isLoading, error } = useSWR("/api/features", fetcher);
   const features = data?.data ? transformFeatures(data.data) : [];
 
-  // const [isScrolled, setIsScrolled] = useState(entryDirection === -1);
-  const [internalDir, setInternalDir] = useState<1 | -1>(entryDirection);
-   const [isScrolled, setIsScrolled] = useState(false);          // ← always false initially
-  const [isReady, setIsReady] = useState(false); 
+  // If entering from below (back-scroll from Features), start on step 1
+  const [isScrolled, setIsScrolled] = useState(entryDirection === -1);
 
+  // Sync if entryDirection changes (e.g. dot navigation)
+  const didMount = useRef(false);
   useEffect(() => {
-    const timeout = setTimeout(() => {
-      if (entryDirection === -1) {
-        setIsScrolled(true);   // reverse entry → show features grid
-      }
-      setIsReady(true);        // unlock animations
-    }, 650);                   // match ANIMATION_MS (600) + small buffer
-
-    return () => clearTimeout(timeout);
+    if (!didMount.current) { didMount.current = true; return; }
+    setIsScrolled(entryDirection === -1);
   }, [entryDirection]);
 
-  const handleNext = useCallback(() => {
-    setInternalDir(1);
-    setIsScrolled(true);
-  }, []);
+  const handleNext = useCallback(() => setIsScrolled(true), []);
+  const handlePrev = useCallback(() => setIsScrolled(false), []);
 
-  const handlePrev = useCallback(() => {
-    setInternalDir(-1);
-    setIsScrolled(false);
-  }, []);
-
+  // Lock immediately — useSectionScrollLock handles the entry cooldown internally
   useSectionScrollLock({
-    active: active && isReady,
+    active,
     totalSteps: 2,
     currentStep: isScrolled ? 1 : 0,
     onNext: handleNext,
     onPrev: handlePrev,
     onExitForward: onScrollForward,
     onExitBackward: onScrollBackward,
+    stepCooldownMs: 750,
   });
 
-  const slideTransition = { duration: 0.6, ease: easeInOut };
+  const transition = { duration: 0.7, ease: easeInOut };
 
   return (
-    <div className="min-h-screen relative flex items-center justify-center overflow-hidden">
+    <div className="min-h-screen w-full relative flex items-center justify-center overflow-hidden">
 
-      {/* ── Background plane window image ─────────────────────────────── */}
+      {/* ── Plane window image ─────────────────────────────────────────── */}
       <motion.img
         src={PlaneWindow.src}
         alt="Plane window"
-        initial={{ x: entryDirection === -1 ? "-100%" : 0 }}
         animate={{
           scale: isScrolled ? 3 : 1,
-          x: isScrolled ? "-100%" : 0,
+          x: isScrolled ? "-100%" : "0%",
         }}
-        transition={{ duration: 0.8, ease: easeInOut }}
-        className={`w-full h-full absolute top-0 ${
-          isScrolled ? "object-contain" : "object-cover"
-        }`}
+        transition={transition}
+        className={`w-full h-full absolute top-0 ${isScrolled ? "object-contain" : "object-cover"}`}
       />
 
-      {/* ── Step 0: Plane window + text overlay ───────────────────────── */}
+      {/* ── Step 0: text overlay ───────────────────────────────────────── */}
       <motion.div
-        initial={{ x: entryDirection === -1 ? "-100%" : 0 }}
         animate={{
           opacity: isScrolled ? 0 : 1,
-          x: isScrolled ? "-100%" : 0,
+          x: isScrolled ? "-8%" : "0%",
           pointerEvents: isScrolled ? "none" : "auto",
         }}
-        transition={slideTransition}
+        transition={transition}
         className="absolute flex md:grid md:grid-cols-3 justify-between items-center text-background px-2 md:px-5 w-full h-full"
       >
         <motion.div
-          viewport={{ once: false, amount: "some" }}
-          initial={{ opacity: 1, x: -100 }}
-          whileInView={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.8 }}
+          animate={{ opacity: 1, x: 0 }}
+          initial={{ opacity: 0, x: -60 }}
+          transition={{ duration: 0.7, delay: 0.1 }}
           className={`flex flex-col max-md:absolute max-md:top-[9%] justify-start uppercase overflow-hidden items-start md:gap-2 ${roxter.className}`}
         >
           <span className="text-2xl md:text-8xl">book</span>
@@ -311,10 +294,9 @@ function Hero2({ active, entryDirection, onScrollForward, onScrollBackward }: Pr
         </motion.div>
 
         <motion.div
-          viewport={{ once: false, amount: "some" }}
+          animate={{ opacity: 1, y: 0 }}
           initial={{ opacity: 0, y: 10 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8 }}
+          transition={{ duration: 0.7, delay: 0.15 }}
           className={`overflow-hidden max-md:absolute left-23 text-center text-3xl ${roxter.className}`}
         >
           {SITE_NAME}
@@ -322,10 +304,9 @@ function Hero2({ active, entryDirection, onScrollForward, onScrollBackward }: Pr
 
         <div className="flex max-md:max-h-[630px] max-md:h-full flex-col justify-between overflow-hidden items-end gap-2 md:gap-5">
           <motion.span
+            animate={{ opacity: 1 }}
             initial={{ opacity: 0 }}
-            whileInView={{ opacity: 1 }}
-            transition={{ duration: 0.8, delay: 2 }}
-            viewport={{ once: false, amount: "some" }}
+            transition={{ duration: 0.8, delay: 0.6 }}
             className="uppercase max-md:pt-2 font-streach flex flex-col items-start md:pr-5"
           >
             <span className="text-2xl md:text-5xl">10+</span>
@@ -341,10 +322,9 @@ function Hero2({ active, entryDirection, onScrollForward, onScrollBackward }: Pr
           </div>
 
           <motion.span
+            animate={{ x: 0 }}
             initial={{ x: 20 }}
-            whileInView={{ x: 0 }}
-            transition={{ duration: 0.8 }}
-            viewport={{ once: false, amount: "some" }}
+            transition={{ duration: 0.7, delay: 0.2 }}
             className={`${syne.className} max-md:bottom-12 max-md:left-0 max-md:text-center w-full md:max-w-md text-right font-thin! text-sm md:text-lg md:pr-5`}
           >
             SkyAero enables seamless private jet bookings —connecting you to
@@ -355,13 +335,12 @@ function Hero2({ active, entryDirection, onScrollForward, onScrollBackward }: Pr
 
       {/* ── Step 1: Features grid ──────────────────────────────────────── */}
       <motion.div
-        initial={{ x: entryDirection === -1 ? "100%" : "100%" }}
         animate={{
           opacity: isScrolled ? 1 : 0,
-          x: isScrolled ? 0 : "100%",
+          x: isScrolled ? "0%" : "6%",
           pointerEvents: isScrolled ? "auto" : "none",
         }}
-        transition={slideTransition}
+        transition={transition}
         className="absolute inset-0 overflow-hidden"
       >
         <ErrorLoading
@@ -371,7 +350,7 @@ function Hero2({ active, entryDirection, onScrollForward, onScrollBackward }: Pr
           loadingCount={4}
           loadingCols={2}
           loadingRows={2}
-          className="w-full overflow-scroll"
+          className="w-full h-full"
           loaderClassName="mx-auto max-w-[1200px] place-items-center w-full mt-12 min-h-[400px]"
         >
           <div
@@ -394,7 +373,6 @@ function Hero2({ active, entryDirection, onScrollForward, onScrollBackward }: Pr
           </div>
         </ErrorLoading>
       </motion.div>
-
     </div>
   );
 }
